@@ -25,7 +25,7 @@ class Vehicle(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."vehicles"'
+        db_table = 'public.vehicles'
 
 
 class DriverVehicleAssignment(models.Model):
@@ -37,4 +37,4 @@ class DriverVehicleAssignment(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."driver_vehicle_assignments"'
+        db_table = 'public.driver_vehicle_assignments'

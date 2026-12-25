@@ -12,4 +12,4 @@ class DriverLocationUpdate(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."driver_location_updates"'
+        db_table = 'public.driver_location_updates'

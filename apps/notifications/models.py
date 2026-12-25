@@ -12,4 +12,4 @@ class Notification(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."notifications"'
+        db_table = 'public.notifications'

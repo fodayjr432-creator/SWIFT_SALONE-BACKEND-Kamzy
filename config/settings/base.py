@@ -57,7 +57,6 @@ INSTALLED_APPS = [
     "apps.drivers",
     "apps.vehicles",
     "apps.bookings",
-    "apps.dispatch",
     "apps.trips",
     "apps.deliveries",
     "apps.payments",

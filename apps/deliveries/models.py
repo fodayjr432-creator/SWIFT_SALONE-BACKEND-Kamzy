@@ -27,7 +27,7 @@ class DeliveryRequest(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."delivery_requests"'
+        db_table = 'public.delivery_requests'
 
 
 class DeliveryItem(models.Model):
@@ -39,7 +39,7 @@ class DeliveryItem(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."delivery_items"'
+        db_table = 'public.delivery_items'
 
 
 class DeliveryProof(models.Model):
@@ -60,4 +60,4 @@ class DeliveryProof(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."delivery_proof"'
+        db_table = 'public.delivery_proof'

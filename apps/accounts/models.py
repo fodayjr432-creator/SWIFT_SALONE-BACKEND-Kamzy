@@ -24,7 +24,7 @@ class UserProfile(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."users"'
+        db_table = 'public.users'
 
 
 class UserProfileProxy(models.Model):

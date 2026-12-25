@@ -35,4 +35,4 @@ class DriverProfile(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."driver_profiles"'
+        db_table = 'public.driver_profiles'

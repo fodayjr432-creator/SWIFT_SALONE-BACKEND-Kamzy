@@ -5,6 +5,7 @@ urlpatterns = [
     path("", include("apps.common.urls")),
     path("customers/", include("apps.customers.urls")),
     path("bookings/", include("apps.bookings.urls")),
+    path("deliveries/", include("apps.deliveries.urls")),
     path("drivers/", include("apps.drivers.urls")),
     path("trips/", include("apps.trips.urls")),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),

@@ -43,7 +43,7 @@ class Booking(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."bookings"'
+        db_table = 'public.bookings'
 
 
 class BookingStop(models.Model):
@@ -56,7 +56,7 @@ class BookingStop(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."booking_stops"'
+        db_table = 'public.booking_stops'
 
 
 class BookingAssignment(models.Model):
@@ -82,4 +82,4 @@ class BookingAssignment(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."booking_assignments"'
+        db_table = 'public.booking_assignments'

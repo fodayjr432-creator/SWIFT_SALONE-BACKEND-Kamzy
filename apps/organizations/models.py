@@ -22,7 +22,7 @@ class TransportCompany(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."transport_companies"'
+        db_table = 'public.transport_companies'
 
 
 class CompanyUser(models.Model):
@@ -42,4 +42,4 @@ class CompanyUser(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."company_users"'
+        db_table = 'public.company_users'

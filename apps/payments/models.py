@@ -26,7 +26,7 @@ class PaymentMethod(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."payment_methods"'
+        db_table = 'public.payment_methods'
 
 
 class Payment(models.Model):
@@ -56,7 +56,7 @@ class Payment(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."payments"'
+        db_table = 'public.payments'
 
 
 class PaymentTransaction(models.Model):
@@ -78,7 +78,7 @@ class PaymentTransaction(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."payment_transactions"'
+        db_table = 'public.payment_transactions'
 
 
 class Refund(models.Model):
@@ -102,4 +102,4 @@ class Refund(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."refunds"'
+        db_table = 'public.refunds'

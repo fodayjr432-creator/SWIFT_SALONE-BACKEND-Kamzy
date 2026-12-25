@@ -12,4 +12,4 @@ class AuditLog(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."audit_logs"'
+        db_table = 'public.audit_logs'

@@ -61,7 +61,7 @@ class IsFleetManager(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(role="fleet_manager").exists()
+        return profile.company_users.filter(company_role="manager").exists()
 
 
 class IsBusinessUser(BasePermission):
@@ -72,7 +72,7 @@ class IsBusinessUser(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(role="business_user").exists()
+        return profile.company_users.filter(company_role="owner").exists()
 
 
 class IsAdmin(BasePermission):
@@ -83,4 +83,4 @@ class IsAdmin(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(role="admin").exists() or getattr(profile, "account_status", None) == "admin"
+        return profile.company_users.filter(company_role="owner").exists()

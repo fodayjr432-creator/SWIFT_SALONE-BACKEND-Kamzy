@@ -24,7 +24,7 @@ class Trip(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."trips"'
+        db_table = 'public.trips'
 
 
 class TripStatusHistory(models.Model):
@@ -37,4 +37,4 @@ class TripStatusHistory(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."trip_status_history"'
+        db_table = 'public.trip_status_history'

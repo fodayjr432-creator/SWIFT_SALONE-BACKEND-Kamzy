@@ -46,11 +46,10 @@ class DeliveryItemSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "delivery_request",
-            "description",
+            "item_name",
             "quantity",
             "weight_kg",
-            "declared_value",
-            "currency",
+            "notes",
         ]
         read_only_fields = ["id"]
 
@@ -62,12 +61,12 @@ class DeliveryProofSerializer(serializers.ModelSerializer):
             "id",
             "delivery_request",
             "proof_type",
-            "file_path",
-            "notes",
-            "submitted_by",
-            "submitted_at",
+            "storage_path",
+            "recipient_name",
+            "captured_by",
+            "captured_at",
         ]
-        read_only_fields = ["id", "submitted_at"]
+        read_only_fields = ["id", "captured_at"]
 
 
 class DeliveryRequestSerializer(serializers.ModelSerializer):
@@ -79,15 +78,16 @@ class DeliveryRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "booking",
+            "sender_name",
+            "sender_phone",
             "recipient_name",
             "recipient_phone",
-            "recipient_address",
-            "recipient_latitude",
-            "recipient_longitude",
-            "instructions",
+            "parcel_description",
+            "parcel_value",
+            "delivery_fee",
             "status",
-            "delivered_at",
+            "created_at",
             "items",
             "proof",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "created_at"]
