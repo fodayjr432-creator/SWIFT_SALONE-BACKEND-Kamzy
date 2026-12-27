@@ -1,3 +1,5 @@
+# Copyright © 2026 TINKAX BILTƐK. All Rights Reserved.
+# Swift Salone Backend - Proprietary and Confidential. See LICENSE.
 from __future__ import annotations
 
 import os

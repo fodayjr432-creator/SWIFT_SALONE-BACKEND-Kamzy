@@ -1,6 +1,9 @@
+# Copyright © 2026 TINKAX BILTƐK. All Rights Reserved.
+# Swift Salone Backend - Proprietary and Confidential. See LICENSE.
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 from uuid import UUID
 
 import jwt
@@ -9,6 +12,17 @@ from rest_framework import authentication
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.accounts.models import UserProfile
+
+
+@lru_cache(maxsize=8)
+def _get_jwks_client(jwks_url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(
+        jwks_url,
+        cache_keys=True,
+        cache_jwk_set=True,
+        lifespan=300,
+        timeout=5,
+    )
 
 
 class SupabaseUser:
@@ -21,6 +35,10 @@ class SupabaseUser:
         self.token_payload = token_payload
         self.is_authenticated = True
         self.is_anonymous = False
+
+    @property
+    def pk(self):
+        return self.profile.auth_user_id
 
     def __str__(self):
         return str(self.email or self.id)
@@ -41,18 +59,6 @@ class SupabaseAuthentication(authentication.BaseAuthentication):
             raise AuthenticationFailed("Authorization header must be Bearer <token>")
 
         token = parts[1]
-        try:
-            unverified = jwt.decode(
-                token,
-                options={"verify_signature": False, "verify_exp": False},
-                algorithms=["HS256", "RS256"],
-            )
-        except jwt.PyJWTError as exc:
-            raise AuthenticationFailed("Invalid JWT token") from exc
-
-        if not unverified.get("sub"):
-            raise AuthenticationFailed("Token is missing required claims")
-
         supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
         jwks_url = os.getenv("SUPABASE_JWKS_URL") or (
             f"{supabase_url}/auth/v1/keys" if supabase_url else "https://example.supabase.co/auth/v1/keys"
@@ -63,18 +69,20 @@ class SupabaseAuthentication(authentication.BaseAuthentication):
         audience = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated")
 
         try:
-            jwks_client = jwt.PyJWKClient(jwks_url)
-            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            signing_key = _get_jwks_client(jwks_url).get_signing_key_from_jwt(token)
             payload = jwt.decode(
                 token,
                 key=signing_key.key,
                 algorithms=["RS256"],
                 audience=audience,
                 issuer=issuer,
-                options={"require": ["exp", "sub", "aud", "iss"]},
+                options={"require": ["exp", "aud", "iss"]},
             )
         except Exception as exc:  # pragma: no cover - requires live Supabase config
             raise AuthenticationFailed("Supabase token verification failed") from exc
+
+        if not payload.get("sub"):
+            raise AuthenticationFailed("Token is missing required claims")
 
         sub = payload.get("sub")
         try:

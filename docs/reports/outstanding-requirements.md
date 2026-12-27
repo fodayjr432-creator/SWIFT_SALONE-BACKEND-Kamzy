@@ -39,17 +39,26 @@
 | 5 | Admin portal screens | Exact set of administrative actions and audit events |
 | 6 | Map/tracking UI | Location-update frequency, precision, and whether frontend polls or uses WebSocket |
 
-## 4. Backend items pending implementation (no business blocker)
+## 4. Backend items pending implementation
 
-| # | Item | Can proceed? | Notes |
-|---|------|--------------|-------|
-| 1 | Driver profile/availability/location API | Yes | Model exists; needs views/permissions |
-| 2 | Fleet/org/vehicle API | Yes | Models exist; needs views/permissions |
-| 3 | Administration/dispatch API | Blocked | Role model unconfirmed (item 8/9) |
-| 4 | Delivery proof upload | Partial | `DeliveryProof` model exists; file-upload endpoint + validation needed |
-| 5 | Notification API + background dispatch | Yes | Model exists; needs task queue (Celery/Redis decision) |
-| 6 | Payment API | Blocked | Provider selection required (item 3) |
-| 7 | Customer registration/profile creation | Blocked | Supabase signup integration (item 1) |
+Updated after the post-audit implementation phase. Items 1, 2, and 5 have backend endpoints and tests; item 4 is partial; items 3 and 6 remain blocked/external.
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 1 | Driver profile/availability/location API | Implemented and tested | `/drivers/driver/profile/`, `/drivers/location/`; validation/scoping tests pass |
+| 2 | Fleet/org/vehicle/assignment API | Implemented and tested | `/fleet/me/`, companies, vehicles, assignments, drivers, unassign; isolation/duplicate tests pass |
+| 3 | Administration/dispatch API | Blocked | Platform-admin/dispatch role model unconfirmed (items 8/9) |
+| 4 | Delivery proof upload | Partial | Proof metadata/type/recipient implemented with tests; file-upload endpoint, MIME/size/storage validation pending |
+| 5 | Notification API + background dispatch | Implemented (in-app); dispatch partial | Inbox/unread/mark read/templates tested; external channels/retry/queue pending |
+| 6 | Payment API | Partial | Customer history, payment methods, cash settlement, refund request implemented/tested; provider/callback/settlement blocked |
+| 7 | Customer registration/profile creation | Blocked | Supabase signup/profile-provisioning flow unconfirmed |
+| 8 | Booking dispatch assign action | Implemented and tested | `/bookings/{id}/assign/`; fleet owner/manager; notifications/duplicate guards |
+| 9 | Delivery workflow actions | Implemented and tested | assign/pickup/in-transit/delivered/cancel; full workflow test passes |
+| 10 | Customer profile update | Implemented and tested | `/customers/profile/me/`; profile fields only |
+| 11 | Trip cancellation | Implemented and tested | `/trips/{id}/cancel/` before start; audit/notification |
+| 12 | Audit read/export/API | Not implemented | Audit writes verified; no read/export API |
+| 13 | Realtime location/tracking | Not implemented | Persisted location history only |
+| 14 | Fare/pricing/earnings engine | Not implemented / blocked | No rate/commission rules; no invented pricing |
 
 ## 5. How to resolve
 

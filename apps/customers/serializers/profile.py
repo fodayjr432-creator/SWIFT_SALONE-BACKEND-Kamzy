@@ -39,6 +39,12 @@ class CustomerAddressSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "customer", "created_at"]
 
 
+class CustomerProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomerProfile
+        fields = ["date_of_birth", "profile_photo_path", "preferred_language"]
+
+
 class CustomerProfileSerializer(serializers.ModelSerializer):
     user = UserProfileSerializer(read_only=True)
     addresses = CustomerAddressSerializer(many=True, read_only=True)

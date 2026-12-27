@@ -1,3 +1,5 @@
+# Copyright © 2026 TINKAX BILTƐK. All Rights Reserved.
+# Swift Salone Backend - Proprietary and Confidential. See LICENSE.
 from rest_framework.permissions import BasePermission
 
 
@@ -50,7 +52,7 @@ class IsCompanyMember(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.exists()
+        return profile.company_memberships.exists()
 
 
 class IsFleetManager(BasePermission):
@@ -61,7 +63,9 @@ class IsFleetManager(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(company_role="manager").exists()
+        return profile.company_memberships.filter(
+            company_role__in=["owner", "manager"]
+        ).exists()
 
 
 class IsBusinessUser(BasePermission):
@@ -72,7 +76,7 @@ class IsBusinessUser(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(company_role="owner").exists()
+        return profile.company_memberships.filter(company_role="owner").exists()
 
 
 class IsAdmin(BasePermission):
@@ -83,4 +87,4 @@ class IsAdmin(BasePermission):
         profile = getattr(user, "profile", None)
         if not profile:
             return False
-        return profile.company_users.filter(company_role="owner").exists()
+        return profile.company_memberships.filter(company_role="owner").exists()
