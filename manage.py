@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+# Copyright © 2026 TINKAX BILTƐK. All Rights Reserved.
+# Swift Salone Backend - Proprietary and Confidential. See LICENSE.
 import os
 import sys
 

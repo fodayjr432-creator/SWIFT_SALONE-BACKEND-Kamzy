@@ -1,56 +1,69 @@
 # Integration Status — Five-Application Matrix
 
+**Current state:** Django/DRF modular monolith; 96/96 automated tests pass with `RUN_DB_TESTS=1` on a disposable PostgreSQL schema. Live Supabase/provider integrations remain unverified.
+
 Status labels:
 - **Implemented and tested:** endpoint exists; behaviour verified by automated test.
-- **Implemented but not fully tested:** endpoint exists; no database-backed test (no live DB credentials).
-- **Partially implemented:** model/serializer exist; endpoint limited.
+- **Implemented but not integration-tested:** endpoint exists; live Supabase/provider/schema verification pending.
+- **Partially implemented:** model/serializer/limited endpoint exists.
 - **Not implemented:** no endpoint.
 - **Awaiting business-rule confirmation:** behaviour depends on unconfirmed product rules.
 - **Awaiting external integration:** requires provider (payment, SMS, push).
+- **Not in MVP scope:** explicitly deferred.
 
 ## Backend module × Application
 
 | Backend module | Customer | Driver | Admin | Fleet | Business/Delivery |
 |---|---|---|---|---|---|
 | Authentication | Shared, tested | Shared, tested | Shared, untested | Shared, untested | Shared, untested |
-| Customer profiles | Implemented, not DB-tested | Limited | Authorized | As required | No |
-| Customer addresses | Implemented, not DB-tested | No | No | No | No |
-| Driver profiles | No | Not implemented | Authorized | Authorized | No |
-| Driver availability | No | Not implemented | No | No | No |
-| Driver location | No | Not implemented | Not implemented | Not implemented | No |
-| Bookings | Implemented, not DB-tested | Relevant (assignments) | Not implemented | Not implemented | No |
-| Booking stops | Not implemented | No | Not implemented | No | No |
-| Assignments | No | Implemented, not DB-tested | Not implemented | Not implemented | No |
-| Dispatch | Not implemented | Assignment | Not implemented | Not implemented | Not implemented |
-| Vehicles | No | Assigned vehicle | Not implemented | Not implemented | No |
-| Trips | Customer view | Manage own trips | Monitor | Authorized | No |
-| Trip status history | No | Manage own trips | Monitor | No | No |
-| Deliveries | Implemented, not DB-tested | If assigned | Monitor | If assigned | Implemented, not DB-tested |
-| Delivery items | Not implemented | No | No | No | Not implemented |
-| Delivery proof | Not implemented | If assigned | Monitor | If assigned | Not implemented |
-| Payments | Awaiting ext. integration | Relevant records | Authorized | Relevant records | Business transactions |
-| Notifications | Not implemented | Not implemented | Not implemented | Not implemented | Not implemented |
-| Audit log | No | No | Not implemented | No | No |
-| Operational reports | No | No | Not implemented | Not implemented | Not implemented |
+| Customer profiles | Read/update, tested | No | Authorized | As required | No |
+| Customer addresses | CRUD, not DB-tested | No | No | No | No |
+| Driver profiles | No | Read/update availability, tested | Authorized | Authorized | No |
+| Driver availability | No | Update, tested | No | No | No |
+| Driver location | No | Create/list, tested | Not implemented | Not implemented | No |
+| Bookings | Create/cancel/assign action, tested | Accept/reject, tested | Assign, tested | Assign, tested | No |
+| Booking stops | Create with booking, tested | No | No | No | No |
+| Assignments | No | Accept/reject, tested | Create/unassign, tested | Create/unassign, tested | No |
+| Dispatch | No | Offer accept/reject | No | Assign bookings/deliveries | No |
+| Vehicles | No | Assigned vehicle | Create/update/assign, tested | Create/update/assign, tested | No |
+| Trips | List/history, tested | Start/complete/cancel, tested | Monitor absent | No | No |
+| Trip status history | Nested in trip | Nested in trip | No | No | No |
+| Deliveries | Create/list/retrieve/cancel, tested | Progress/complete, tested | Assign, tested | Assign, tested | Create/list/update/cancel, partially tested |
+| Delivery items | No | No | No | No | Model/serializer; not exposed on create |
+| Delivery proof | Read nested | Create on completion, tested | Monitor | Monitor | Metadata only; no upload |
+| Payments | History/refund request, tested | Cash settlement, tested | No | No | Cash/refund request |
+| Notifications | Inbox/read/unread, tested | Inbox/read/unread, tested | Inbox/read/unread, tested | Inbox/read/unread, tested | Inbox/read/unread |
+| Audit log | Writes verified, no API | Writes verified | No API | Writes verified | Writes verified |
+| Operational reports | No | No | No | No | No |
 
 ## Per-module integration notes
 
-| Module | Notes |
+| Module | Current state |
 |---|---|
-| `common` | Shared by all five; auth/permissions/exception handling. Implemented, partially tested. |
-| `accounts` | Shared identity model. Implemented (unmanaged); live table unverified. |
-| `customers` | Customer profile/addresses. Implemented, not DB-tested. |
-| `drivers` | Assignment dashboard. Implemented, not DB-tested; profile/availability missing. |
-| `vehicles` | Model only; no API. Not implemented. |
-| `organizations` | Model only; no API. Not implemented; role confirmation pending. |
-| `bookings` | Booking CRUD + cancel. Implemented, not DB-tested; shared by multiple apps. |
-| `trips` | Read-only + start/complete. Implemented, not DB-tested. |
-| `deliveries` | Delivery-request CRUD. Implemented, not DB-tested; proof creation missing. |
-| `payments` | Model only; no API. Awaiting external integration + business rules. |
-| `notifications` | Model only; no API. Not implemented. |
-| `location_tracking` | Model only; no API. Not implemented. |
-| `audit` | Model only; no API. Not implemented. |
+| `common` | Shared auth/permissions/errors/pagination; permissions fixed to `company_memberships`; exceptions logged. Implemented/tested locally. |
+| `accounts` | Identity model/managed=False; Supabase Auth external; live JWT untested. |
+| `customers` | Profile read/update, addresses, bookings, deliveries. Profile/me update tested; addresses not DB-tested. |
+| `drivers` | Assignment accept/reject, profile/availability, location, trip actions. Tested. |
+| `vehicles` | Fleet vehicle create/update/read, assignments. Tested. |
+| `organizations` | Company memberships, fleet companies/vehicles/assignments/drivers. Tested. |
+| `bookings` | Create/cancel/assign, stops, concurrency, atomicity. Tested. |
+| `trips` | List/retrieve/start/complete/cancel, history. Tested. |
+| `deliveries` | Create/list/retrieve/update/cancel, assign/pickup/in-transit/delivered/proof. Tested. |
+| `payments` | History, methods, cash settlement, refund request. Cash/refund tested; provider callbacks absent. |
+| `notifications` | Inbox/unread/mark read/templates; event creation. Tested for in-app. |
+| `location_tracking` | Create/list own locations, validation. Tested. |
+| `audit` | Writes for key transitions; no read API. Verified in workflow tests. |
 
 ## Contract protection
 
-Changes to shared modules (`common`, `bookings`, `trips`, `deliveries`, `payments`, `organizations`, `vehicles`) require compatibility analysis across all five applications before implementation. Update this matrix when status changes.
+Changes to shared modules (`common`, `bookings`, `trips`, `deliveries`, `payments`, `organizations`, `vehicles`, `notifications`, `location_tracking`, `audit`) require compatibility analysis across all five applications before implementation. Update this matrix when status changes.
+
+## Unverified external interfaces
+
+- Live Supabase JWT/JWKS, RLS, grants, production schema.
+- Payment provider callbacks/settlement.
+- Push/SMS/email providers and templates.
+- Realtime location/tracking.
+- File uploads/storage policies.
+- Platform-admin/dispatch roles and reports.
+- Load/performance and failover.

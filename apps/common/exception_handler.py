@@ -1,5 +1,9 @@
+import logging
+
 from rest_framework.views import exception_handler
 from rest_framework.response import Response
+
+logger = logging.getLogger("apps.exceptions")
 
 
 def custom_exception_handler(exc, context):
@@ -14,4 +18,5 @@ def custom_exception_handler(exc, context):
                 }
             }
         return response
+    logger.error("Unhandled server error", exc_info=exc)
     return Response({"error": {"code": 500, "message": "Internal server error"}}, status=500)

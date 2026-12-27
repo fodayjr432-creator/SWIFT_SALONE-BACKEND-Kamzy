@@ -5,6 +5,8 @@
 **Database:** PostgreSQL / Supabase (schema owned externally; Django models `managed = False`)  
 **Auth:** Supabase Auth (credential lifecycle) + Django JWT validation layer
 
+**Proprietary notice:** Copyright © 2026 TINKAX BILTƐK. All Rights Reserved. Swift Salone Backend is proprietary and confidential. This proprietary license applies only to original TINKAX BILTƐK components; third-party software remains under its own license. See `LICENSE`, `COPYRIGHT`, `NOTICE`, and `THIRD_PARTY_LICENSES.md`. Proposed for legal review; confirm exact legal name, year, contributor assignments, and third-party compatibility before final use.
+
 ## 1. Goals
 
 - Shared, secure backend for all five Swift Salone applications (customer, driver, admin/dispatch, fleet, business/delivery).

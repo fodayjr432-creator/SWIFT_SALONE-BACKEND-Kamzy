@@ -15,7 +15,7 @@ class BookingStopSerializer(serializers.ModelSerializer):
             "longitude",
             "instructions",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "booking"]
 
 
 class BookingAssignmentSerializer(serializers.ModelSerializer):

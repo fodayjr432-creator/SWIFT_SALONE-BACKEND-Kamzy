@@ -10,9 +10,11 @@ Swift Salone is a commercial transportation and logistics platform intended for 
 
 1. Customer Mobile Application
 2. Driver Mobile Application
-3. Administration & Dispatch Web Portal
-4. Fleet Management Web Portal
-5. Business Customer & Delivery Web Portal
+3. Fleet Management Web Portal
+4. Notification Management Web Portal
+5. Delivery Management Web Portal
+
+The existing Administration & Dispatch area is retained as a legacy/existing responsibility, not silently deleted or merged into one of the five applications. It currently has no platform-admin/dispatch APIs and remains pending role/business confirmation.
 
 This backend is **one shared platform**, not five independent backends.
 
@@ -48,20 +50,32 @@ SWIFT_SALONE-BACKEND-Kamzy/
 └── .env.example         # Placeholder-only environment template
 ```
 
-## 4. Where each application's APIs are documented
+## 4. Current architecture audit and target proposal
+
+- Phase A audit: `docs/architecture/current-backend-architecture-audit.md` — actual structure, stack, modules, APIs, auth/permissions, tests, dependencies, weaknesses, duplication, missing boundaries, gaps, and recommendations.
+- Phase B proposal: `docs/architecture/target-architecture.md` — target structure, technology responsibilities, service ownership/boundaries, phased execution, risks, and approval decisions.
+- Migration map: `docs/architecture/architecture-migration-map.md` — retain/re-export/extract plan, verification gates, rollback, and approval checklist.
+
+No structural changes have been made. The proposals are documentation-only pending review/approval.
+
+## 6. Where each application's APIs are documented
 
 | Application | API reference | Workflows | Permissions | Overview |
 |---|---|---|---|---|
 | Customer Mobile | `docs/applications/customer-mobile/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
 | Driver Mobile | `docs/applications/driver-mobile/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
-| Administration & Dispatch | `docs/applications/administration-dispatch/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
 | Fleet Management | `docs/applications/fleet-management/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
+| Notification Management | `docs/applications/notification-portal/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
+| Delivery Management | `docs/applications/delivery-portal/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
+| Administration & Dispatch | `docs/applications/administration-dispatch/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
 | Business Customer & Delivery | `docs/applications/business-delivery/api-reference.md` | `.../workflows.md` | `.../permissions.md` | `.../overview.md` |
+
+All application folders now include functional requirements, non-functional requirements, business rules, database requirements, notifications, acceptance criteria, and testing in addition to the overview/workflows/API/permissions documents.
 
 The consolidated endpoint reference is at `docs/integrations/api-reference.md`.  
 The integration status matrix is at `docs/integrations/integration-status.md`.
 
-## 5. Where shared services are located
+## 7. Where shared services are located
 
 | Concern | Location |
 |---|---|
@@ -73,14 +87,14 @@ The integration status matrix is at `docs/integrations/integration-status.md`.
 | Database models | `apps/*/models.py` (all unmanaged; schema owned by Supabase/PostgreSQL) |
 | Migrations | None for domain models (schema owned externally). See `docs/database/migration-policy.md`. |
 
-## 6. Where database documentation is located
+## 8. Where database documentation is located
 
 - `docs/database/database-overview.md` — database strategy and ownership
 - `docs/database/schema-documentation.md` — model-to-table mapping
 - `docs/database/entity-relationships.md` — relationships and ER notes
 - `docs/database/migration-policy.md` — migration rules (no destructive live migrations)
 
-## 7. How authentication works
+## 9. How authentication works
 
 - Supabase Auth owns the credential lifecycle (signup, login, password reset).
 - Django receives a Bearer JWT access token on `Authorization: Bearer <token>`.
@@ -88,7 +102,7 @@ The integration status matrix is at `docs/integrations/integration-status.md`.
 - Identity is derived only from verified token claims — never from client-supplied IDs.
 - Rate limiting: anonymous 60/min, authenticated 120/min.
 
-## 8. How to run the backend locally
+## 10. How to run the backend locally
 
 1. Copy `.env.example` to `.env` and supply real values (placeholders only in `.env.example`; `.env` is gitignored).
 2. Install dependencies: `py -3 -m pip install -r requirements.txt`
@@ -97,13 +111,13 @@ The integration status matrix is at `docs/integrations/integration-status.md`.
 5. Run tests: `py -3 -m pytest`
 6. OpenAPI schema: `GET /api/v1/schema/` ; Swagger UI: `GET /api/v1/docs/`
 
-## 9. How to run tests
+## 11. How to run tests
 
 `py -3 -m pytest` (from repo root, `DJANGO_SETTINGS_MODULE=config.settings.development`).
 
-Database-backed integration tests require a provisioned PostgreSQL/Supabase test database and `DATABASE_URL`; they do not run against live production data. The suite runs without a live DB (33 tests pass).
+Database-backed integration tests require a provisioned PostgreSQL/Supabase test database and `RUN_DB_TESTS=1`; they do not run against live production data. With a disposable test database and the test schema created from the unmanaged models, the suite is 96 passed, 0 failed. Without a database, DB-marked tests are skipped and non-DB tests still pass.
 
-## 10. How to add a new API endpoint safely
+## 12. How to add a new API endpoint safely
 
 1. Choose the owning domain app (`apps/customers/`, `apps/drivers/`, etc.).
 2. Add or extend the serializer in `apps/<app>/serializers/` with explicit fields only (no `__all__`) to prevent mass assignment.
@@ -114,7 +128,7 @@ Database-backed integration tests require a provisioned PostgreSQL/Supabase test
 7. Run `py -3 manage.py check` and `py -3 -m pytest`.
 8. Update the relevant application API reference under `docs/applications/` and `docs/integrations/api-reference.md`.
 
-## 11. How to modify a shared module without breaking other applications
+## 13. How to modify a shared module without breaking other applications
 
 Shared modules: `apps/common/`, `apps/bookings/`, `apps/trips/`, `apps/payments/`, `apps/organizations/`, `apps/vehicles/`, `apps/deliveries/`, `apps/notifications/`, `apps/location_tracking/`, `apps/audit/`.
 
@@ -130,7 +144,7 @@ Before changing a shared component:
 
 Never rename or remove a shared database field because one frontend no longer uses it.
 
-## 12. How to create and review database migrations
+## 14. How to create and review database migrations
 
 - All domain models are `managed = False`; Django does not own the production schema.
 - The Supabase/PostgreSQL schema is owned externally. Do NOT run `makemigrations`/`migrate` against a live database without explicit review and approval.
@@ -138,14 +152,14 @@ Never rename or remove a shared database field because one frontend no longer us
 - For schema changes, use versioned Supabase SQL reviewed separately; apply Django migrations only in controlled development environments.
 - See `docs/database/migration-policy.md`.
 
-## 13. How to update API documentation
+## 15. How to update API documentation
 
 - Endpoint changes: update `docs/integrations/api-reference.md` and the relevant `docs/applications/<app>/api-reference.md`.
 - Status changes: update `docs/integrations/integration-status.md`.
 - Convention changes: update `docs/integrations/api-standards.md`.
 - Keep status labels accurate: Implemented and tested / Implemented but not fully tested / Partially implemented / Not implemented / Awaiting business-rule confirmation / Awaiting external integration.
 
-## 14. How to follow the security requirements
+## 16. How to follow the security requirements
 
 - Never hardcode secrets; use environment variables or a secrets manager.
 - Never commit `.env` or credentials (`.env` is gitignored).
@@ -156,7 +170,7 @@ Never rename or remove a shared database field because one frontend no longer us
 - Return generic error responses; never leak stack traces or internal paths.
 - See `docs/security/security-architecture.md` and `docs/security/security-audit.md`.
 
-## 15. Collision prevention (five-application discipline)
+## 17. Collision prevention (five-application discipline)
 
 See `docs/integrations/integration-status.md` for the integration matrix and `docs/modules/module-dependencies.md` for the dependency map.
 
@@ -169,18 +183,39 @@ Controls:
 - **Database protection:** evaluate cross-application impact before any schema change.
 - **Git discipline:** focused branches/commits per application; no uncontrolled combined modifications.
 
-## 16. Current status summary
+## 18. Current status summary
+
+The backend remains a Django/DRF modular monolith. The current architecture audit and target proposal are documentation-only; no structural changes have been made. See `docs/architecture/current-backend-architecture-audit.md`, `target-architecture.md`, and `architecture-migration-map.md`.
 
 | Application | Status |
 |---|---|
-| Customer Mobile | Partially Ready |
-| Driver Mobile | Partially Ready |
-| Administration & Dispatch | Not Ready |
-| Fleet Management | Not Ready |
-| Business Customer & Delivery | Partially Ready |
+| Customer Mobile | Partially Ready — profile/addresses/bookings/trips/cash/refunds/notifications; pricing/providers/realtime/upload pending |
+| Driver Mobile | Partially Ready — profile/availability/location/assignments/trips; onboarding/verification/earnings/realtime pending |
+| Fleet Management | Partially Ready — memberships/vehicles/assignments/dispatch assign/isolation; onboarding/approval/reports pending |
+| Notification Management | Partially Ready — in-app events/inbox/read/unread/templates; channels/templates-admin/retry pending |
+| Delivery Management | Partially Ready — create/assign/progress/proof metadata/cancel/history; upload/items/pricing/reporting pending |
+| Administration & Dispatch | Not Ready — platform-admin/dispatch role model and APIs pending |
+| Business Customer & Delivery | Partially Ready — delivery CRUD; dedicated portal actions consolidated in delivery-portal |
 
-`manage.py check`: 0 issues. `pytest`: 33 passed, 0 failed.
+`manage.py check`: 0 issues. `pytest` with `RUN_DB_TESTS=1`: 96 passed, 0 failed. Without a DB, DB-marked tests are skipped.
 
-## 17. Outstanding items
+## 19. Outstanding items
 
-See `docs/reports/outstanding-requirements.md` and `docs/reports/repair-completion-report.md`. Key blockers: live Supabase/PostgreSQL credentials, payment-provider selection, `business_user`/`admin` role confirmation, and database-backed integration tests.
+See `docs/reports/outstanding-requirements.md`, `docs/reports/outstanding-issues.md`, and `docs/reports/final-mvp-readiness.md`. Key blockers: live Supabase/PostgreSQL schema/JWKS verification, payment-provider selection, platform-admin/dispatch role confirmation, pricing/commission/refund/verification business rules, push/SMS/email delivery, realtime tracking, file uploads, and load/security testing. New backend surfaces (driver profile/location, fleet, booking assign, delivery workflow, cash payments, notifications, customer profile update) are implemented and covered by tests.
+
+## 20. Proprietary ownership and licensing
+
+TINKAX BILTƐK is the proprietary owner of original Swift Salone Backend components. The software is proprietary/closed-source and confidential; unauthorized copying, modification, redistribution, commercial exploitation, or use outside an authorized license is prohibited, subject to applicable law and third-party rights.
+
+- Root license: `LICENSE` (proposed proprietary terms for legal review).
+- Copyright notice: `COPYRIGHT`.
+- Proprietary/confidentiality and attribution notice: `NOTICE`.
+- Third-party inventory/legal-review flags: `THIRD_PARTY_LICENSES.md`.
+- Ownership/IP policy: `docs/legal/proprietary-software-ownership.md`.
+- License terms summary/implementation: `docs/legal/software-license-terms.md`.
+- Contributor/assignment/IP policy: `docs/legal/intellectual-property-policy.md`.
+- Third-party attribution/distribution process: `docs/legal/third-party-software-attribution.md`.
+- Source-code copyright/notice strategy: `docs/legal/source-code-notice-strategy.md`.
+- Licensing implementation report: `docs/legal/licensing-implementation-report.md`.
+
+The 2026 copyright year is current; confirm the first publication/creation year and exact registered legal name. No copyright/trademark/patent registration or corporate address is claimed. Confirm employee/contractor/external-contributor assignments and third-party license compatibility (especially psycopg/LGPL and bundled/transitive components) before treating these documents as final enforceable terms. A proprietary license is not a complete security/confidentiality agreement.

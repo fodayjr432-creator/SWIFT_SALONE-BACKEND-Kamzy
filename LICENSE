@@ -1,10 +1,69 @@
-Copyright (c) 2026 Swift Salone. All rights reserved.
+PROPRIETARY SOFTWARE LICENSE
+Swift Salone Backend
 
-This software and its source code are proprietary and confidential.
-No permission or license is granted to any person or entity to use, copy,
-modify, merge, publish, distribute, sublicense, or sell copies of this
-software, or to permit others to do so, without prior written permission
-from Swift Salone.
+Copyright © 2026 TINKAX BILTƐK. All Rights Reserved.
 
-The software is provided "AS IS", without warranty of any kind, express
-or implied, to the extent permitted by applicable law.
+Product: Swift Salone
+Component: Swift Salone Backend
+Proprietary Owner: TINKAX BILTƐK
+License Classification: Proprietary / Closed-Source
+Rights Reserved: All Rights Reserved
+
+1. PROPRIETARY SOFTWARE AND OWNERSHIP
+
+This license applies to the original Swift Salone Backend software, including its source code, object code, documentation, architecture, APIs, configuration, build artifacts, and other proprietary components created by TINKAX BILTƐK or its authorized employees, contractors, or contributors who have assigned or licensed their rights to TINKAX BILTƐK. TINKAX BILTƐK is the proprietary owner of those original components, subject to verification of the company's exact registered legal name and applicable third-party rights.
+
+This license does not claim ownership of third-party software, open-source components, or pre-existing intellectual property owned by others. Those components remain governed by their applicable licenses or agreements. See THIRD_PARTY_LICENSES.md.
+
+2. LICENSE GRANT AND RESTRICTIONS
+
+Except where expressly authorized in writing by TINKAX BILTƐK or required by applicable law, no person or organization is granted any right to:
+
+1. Copy or reproduce the proprietary software.
+2. Redistribute or republish the source code.
+3. Modify, adapt, or create derivative works.
+4. Sell, sublicense, or commercially exploit the software.
+5. Distribute compiled binaries or modified versions.
+6. Reverse engineer or decompile the software to the extent prohibited by applicable law.
+7. Use the software or its proprietary components outside the scope of an authorized license.
+8. Remove or alter copyright notices, ownership notices, or proprietary markings.
+9. Claim ownership of the software or its proprietary components.
+10. Transfer or grant access to proprietary source code to unauthorized third parties.
+
+All rights not expressly granted are reserved by TINKAX BILTƐK, subject to applicable law and third-party rights. TINKAX BILTƐK may grant limited internal, customer, contractor, or partner rights in a separate written agreement; those grants must clearly identify scope, term, confidentiality, restrictions, and termination.
+
+3. CONFIDENTIALITY AND ACCESS
+
+The software, source code, architecture, technical documentation, internal API specifications, and confidential business information are proprietary and confidential. Access is limited to authorized personnel and approved recipients under appropriate confidentiality obligations. This license is not a complete security, confidentiality, or privacy agreement; separate agreements and access controls apply.
+
+4. THIRD-PARTY SOFTWARE
+
+Third-party software included with or used by Swift Salone Backend remains under its applicable license. The proprietary license does not apply to such third-party code and must not be used to claim ownership of it. Required copyright notices, license texts, and attributions must be preserved. See THIRD_PARTY_LICENSES.md for the direct-dependency inventory and legal-review flags.
+
+5. NO WARRANTY AND LIMITATION OF LIABILITY
+
+The proprietary software is provided "AS IS," without warranty of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, and non-infringement, to the extent permitted by applicable law. TINKAX BILTƐK is not liable for indirect, incidental, special, consequential, or punitive damages, or lost profits/data, to the extent permitted by applicable law. Some jurisdictions do not allow certain exclusions, so part of this section may not apply.
+
+6. TERMINATION
+
+A license granted in writing by TINKAX BILTƐK may be terminated for material breach, unauthorized use, or as specified in the applicable agreement. Upon termination, the recipient must stop using and destroy or return proprietary materials as directed, subject to applicable law and required archival/backup obligations. Sections that by their nature should survive termination (including ownership, restrictions, confidentiality, and limitation of liability) survive.
+
+7. NO LEGAL REGISTRATION OR OTHER CLAIMS
+
+This document does not invent or claim a copyright registration, trademark registration, patent grant, corporate registration number, legal address, or registered corporate status. If the company's exact registered legal name differs from TINKAX BILTƐK, the distinction must be identified and confirmed before legally binding ownership details are published. GitHub repository ownership alone does not prove complete intellectual property ownership. No trademark or patent rights are asserted unless separately granted or registered.
+
+8. GOVERNING LAW AND LEGAL REVIEW
+
+This license is governed by the laws applicable to the parties and the authorized use, subject to mandatory consumer/employment/contract law. It is proposed for legal review by TINKAX BILTƐK's legal representatives. It is not final or enforceable until approved and executed as appropriate. This document is not legal advice.
+
+9. ENTIRE AGREEMENT / SEVERABILITY
+
+This license, together with any applicable written agreement or THIRD_PARTY_LICENSES.md, constitutes the entire agreement regarding its subject matter. If any provision is unenforceable, the remaining provisions remain effective to the extent permitted by law.
+
+10. RESERVATION OF RIGHTS
+
+All rights not expressly granted are reserved. TINKAX BILTƐK retains all copyrights, trade secrets, and other intellectual property rights in its original proprietary components, subject to third-party rights and applicable law.
+
+11. LEGAL REVIEW AND CONFIRMATION REQUIRED
+
+This license is submitted for legal review. Before relying on it as final enforceable commercial terms, TINKAX BILTƐK must confirm: the exact registered legal name; the first publication/creation year and any year range; ownership/assignment records for employees, contractors, and external contributors; third-party license compatibility and obligations; the applicable governing law and dispute process; and any required notices or filings. This document does not constitute a legal opinion or a guarantee of enforceability.
