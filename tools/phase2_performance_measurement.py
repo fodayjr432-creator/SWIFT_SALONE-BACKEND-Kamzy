@@ -33,16 +33,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-os.environ.setdefault("DJANGO_SECRET_KEY", "phase2-perf-test-key-not-for-production")
-os.environ.setdefault("DATABASE_URL", "postgres://postgres@127.0.0.1:5433/swift_salone_test?sslmode=disable")
-os.environ.setdefault("RUN_DB_TESTS", "1")
-os.environ.setdefault("DJANGO_DEBUG", "true")
+if "DJANGO_SECRET_KEY" not in os.environ:
+    raise SystemExit("Set DJANGO_SECRET_KEY before running performance measurements.")
+if "DATABASE_URL" not in os.environ:
+    raise SystemExit("Set DATABASE_URL before running performance measurements.")
 
 import django
 django.setup()
 
 from django.conf import settings
-settings.ALLOWED_HOSTS = ["*"]
+settings.ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 from django.db import connection, reset_queries
 from rest_framework.test import APIClient
