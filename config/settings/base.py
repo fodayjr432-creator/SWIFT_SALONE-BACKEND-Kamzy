@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.location_tracking",
     "apps.audit",
+    "apps.administration",
 ]
 
 MIDDLEWARE = [
