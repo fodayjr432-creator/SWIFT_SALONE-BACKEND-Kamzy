@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class PlatformRole(models.TextChoices):
@@ -43,6 +44,38 @@ class AdminAuditLog(models.Model):
 
     class Meta:
         db_table = "admin_audit_log"
+
+
+class SetupState(models.Model):
+    """Singleton model tracking durable one-time setup state.
+
+    There is exactly one row (pk=1). It is used to serialize concurrent
+    initial-registration attempts and to record whether setup has completed.
+    """
+
+    is_setup_required = models.BooleanField(default=True)
+    setup_in_progress = models.BooleanField(default=False)
+    setup_started_at = models.DateTimeField(null=True, blank=True)
+    setup_completed_at = models.DateTimeField(null=True, blank=True)
+    setup_completed_by = models.UUIDField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "setup_state"
+
+    def save(self, *args, **kwargs):
+        # Enforce singleton pattern: always use pk=1
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_singleton(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+from django.db import models
 from django.db import models
 
 

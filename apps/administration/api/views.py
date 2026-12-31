@@ -1,8 +1,10 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from apps.common.permissions import IsSupabaseAuthenticated, IsActiveAccount
+from apps.common.throttling import StaffWriteUserRateThrottle
 from apps.accounts.models import UserProfile
 from apps.customers.models import CustomerProfile
 from apps.drivers.models import DriverProfile
@@ -25,6 +27,7 @@ from rest_framework.views import APIView
 
 class AdminDashboardAPIView(APIView):
     permission_classes = [IsSupabaseAuthenticated, IsActiveAccount]
+    throttle_classes = [StaffWriteUserRateThrottle]
 
     def get(self, request):
         data = {
@@ -44,6 +47,7 @@ class PlatformStaffViewSet(viewsets.ModelViewSet):
     queryset = PlatformStaff.objects.all().order_by("-created_at")
     serializer_class = PlatformStaffSerializer
     permission_classes = [IsPlatformStaff]
+    throttle_classes = [StaffWriteUserRateThrottle]
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):

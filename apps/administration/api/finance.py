@@ -1,11 +1,14 @@
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import UserRateThrottle
 
 from apps.common.permissions import IsSupabaseAuthenticated, IsActiveAccount
+from apps.common.throttling import FinanceWriteUserRateThrottle
 from apps.payments.models import Payment, Refund, PaymentTransaction
 from apps.administration.models import AdminAuditLog, IdempotencyKey
 from apps.administration.permissions import IsPlatformStaff
@@ -29,6 +32,7 @@ class CanApproveFinance(CanViewFinance):
 
 class FinanceSummaryView(APIView):
     permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, CanViewFinance]
+    throttle_classes = [FinanceWriteUserRateThrottle]
 
     def get(self, request):
         data = {
@@ -47,6 +51,7 @@ class FinanceSummaryView(APIView):
 class RefundViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Refund.objects.all().order_by("-created_at")
     permission_classes = [CanViewFinance]
+    throttle_classes = [FinanceWriteUserRateThrottle]
 
     def get_permissions(self):
         if self.action in ("approve", "reject"):
