@@ -10,10 +10,12 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import UserRateThrottle
 
 from apps.audit.services import log_audit
 from apps.bookings.models import Booking, BookingAssignment
 from apps.common.permissions import IsActiveAccount, IsSupabaseAuthenticated
+from apps.common.throttling import FinanceWriteUserRateThrottle
 from apps.drivers.models import DriverProfile
 from apps.notifications.services import create_notification
 from apps.notifications.templates import render_template
@@ -101,6 +103,7 @@ class PaymentMethodViewSet(viewsets.ModelViewSet):
 
 class CashSettlementView(APIView):
     permission_classes = [IsSupabaseAuthenticated, IsActiveAccount]
+    throttle_classes = [FinanceWriteUserRateThrottle]
 
     def post(self, request):
         serializer = CashSettlementSerializer(data=request.data)
@@ -183,6 +186,7 @@ class CashSettlementView(APIView):
 
 class RefundRequestView(APIView):
     permission_classes = [IsSupabaseAuthenticated, IsActiveAccount]
+    throttle_classes = [FinanceWriteUserRateThrottle]
 
     def post(self, request):
         serializer = RefundRequestSerializer(data=request.data)

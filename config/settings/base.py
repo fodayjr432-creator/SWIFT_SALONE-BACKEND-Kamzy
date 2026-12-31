@@ -116,6 +116,13 @@ USE_TZ = True
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# CORS — origins are read from the environment; never allow all origins by default.
+_cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(",") if o.strip()] if _cors_origins else []
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = True
+CORS_PREFLIGHT_MAX_AGE = 86400
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "apps.common.authentication.SupabaseAuthentication",
@@ -133,10 +140,18 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "apps.common.throttling.GeneralAnonRateThrottle",
+        "apps.common.throttling.GeneralUserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
         "user": "120/min",
+        "general_anon": "60/min",
+        "general_user": "120/min",
+        "setup": "5/min",
+        "auth": "10/min",
+        "staff_write": "30/min",
+        "finance_write": "20/min",
     },
     "EXCEPTION_HANDLER": "apps.common.exception_handler.custom_exception_handler",
 }
