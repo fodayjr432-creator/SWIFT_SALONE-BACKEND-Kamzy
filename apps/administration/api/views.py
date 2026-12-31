@@ -1,6 +1,9 @@
+from django.utils import timezone
+from django.db.models import Count, Q, Sum
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework.throttling import UserRateThrottle
 
 from apps.common.permissions import IsSupabaseAuthenticated, IsActiveAccount
@@ -12,6 +15,7 @@ from apps.vehicles.models import Vehicle
 from apps.bookings.models import Booking
 from apps.trips.models import Trip
 from apps.deliveries.models import DeliveryRequest as Delivery
+from apps.payments.models import Payment
 
 from apps.administration.models import PlatformStaff, AdminAuditLog, AccountStatus
 from apps.administration.serializers.staff import PlatformStaffSerializer, PlatformStaffCreateSerializer
@@ -40,6 +44,137 @@ class AdminDashboardAPIView(APIView):
             "users": UserProfile.objects.count(),
             "platform_staff": PlatformStaff.objects.count(),
         }
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class DashboardOverviewView(APIView):
+    """Real operational dashboard metrics for the Administration Portal.
+
+    Returns aggregated counts from the actual database. No fabricated data.
+    Permission-aware: only platform staff can access.
+    """
+    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsPlatformStaff]
+    throttle_classes = [StaffWriteUserRateThrottle]
+
+    def get(self, request):
+        bookings_by_status = dict(
+            Booking.objects.values_list("status").annotate(count=Count("id"))
+        )
+        trips_by_status = dict(
+            Trip.objects.values_list("status").annotate(count=Count("id"))
+        )
+        deliveries_by_status = dict(
+            Delivery.objects.values_list("status").annotate(count=Count("id"))
+        )
+        payments_summary = Payment.objects.aggregate(
+            total_amount=Sum("amount"),
+            total_count=Count("id"),
+            verified_count=Count("id", filter=Q(status="verified")),
+        )
+
+        metrics = {
+            "customers": CustomerProfile.objects.count(),
+            "drivers": DriverProfile.objects.count(),
+            "vehicles": Vehicle.objects.count(),
+            "bookings": {
+                "total": Booking.objects.count(),
+                "by_status": bookings_by_status,
+            },
+            "trips": {
+                "total": Trip.objects.count(),
+                "by_status": trips_by_status,
+            },
+            "deliveries": {
+                "total": Delivery.objects.count(),
+                "by_status": deliveries_by_status,
+            },
+            "users": UserProfile.objects.count(),
+            "platform_staff": PlatformStaff.objects.count(),
+            "finance": {
+                "total_payments": payments_summary["total_count"] or 0,
+                "verified_payments": payments_summary["verified_count"] or 0,
+                "total_amount": str(payments_summary["total_amount"] or 0),
+            },
+        }
+
+        return Response(
+            {
+                "scope": "national",
+                "generated_at": timezone.now().isoformat(),
+                "metrics": metrics,
+                "regions": [],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+from rest_framework.pagination import PageNumberPagination
+
+
+class AuditActivityPagination(PageNumberPagination):
+    page_size = 25
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+class AuditActivityView(APIView):
+    """Paginated audit activity feed for platform administrators.
+
+    Returns AdminAuditLog entries. Only platform staff can access.
+    Supports filtering by action, target_type and actor_id.
+    """
+    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsPlatformStaff]
+    throttle_classes = [StaffWriteUserRateThrottle]
+    pagination_class = AuditActivityPagination
+
+    def get(self, request):
+        queryset = AdminAuditLog.objects.all().order_by("-created_at")
+
+        action_filter = request.query_params.get("action")
+        if action_filter:
+            queryset = queryset.filter(action__icontains=action_filter)
+
+        target_type_filter = request.query_params.get("target_type")
+        if target_type_filter:
+            queryset = queryset.filter(target_type__icontains=target_type_filter)
+
+        actor_filter = request.query_params.get("actor_id")
+        if actor_filter:
+            queryset = queryset.filter(actor_id=actor_filter)
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(queryset, request, view=self)
+        if page is not None:
+            data = [
+                {
+                    "id": entry.id,
+                    "actor_id": str(entry.actor_id) if entry.actor_id else None,
+                    "action": entry.action,
+                    "target_type": entry.target_type,
+                    "target_id": entry.target_id,
+                    "previous_state": entry.previous_state,
+                    "new_state": entry.new_state,
+                    "reason": entry.reason,
+                    "created_at": entry.created_at.isoformat() if entry.created_at else None,
+                }
+                for entry in page
+            ]
+            return paginator.get_paginated_response(data)
+
+        data = [
+            {
+                "id": entry.id,
+                "actor_id": str(entry.actor_id) if entry.actor_id else None,
+                "action": entry.action,
+                "target_type": entry.target_type,
+                "target_id": entry.target_id,
+                "previous_state": entry.previous_state,
+                "new_state": entry.new_state,
+                "reason": entry.reason,
+                "created_at": entry.created_at.isoformat() if entry.created_at else None,
+            }
+            for entry in queryset
+        ]
         return Response(data, status=status.HTTP_200_OK)
 
 
