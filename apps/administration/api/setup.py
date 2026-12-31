@@ -43,7 +43,7 @@ class InitialAdministratorView(APIView):
             role=PlatformRole.EXECUTIVE, account_status=AccountStatus.ACTIVE
         ).exists():
             return Response(
-                {"detail": "Setup already completed"},
+                {"detail": "Setup already completed", "error": {"message": "Setup already completed", "code": "SETUP_COMPLETED"}},
                 status=status.HTTP_409_CONFLICT,
             )
 
@@ -56,19 +56,19 @@ class InitialAdministratorView(APIView):
         full_name = request.data.get("full_name", "")
         if not email or not password:
             return Response(
-                {"detail": "email and password required"},
+                {"detail": "email and password required", "error": {"message": "email and password required", "code": "VALIDATION_ERROR"}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         try:
             validate_email(email)
         except ValidationError:
             return Response(
-                {"detail": "Invalid email format"},
+                {"detail": "Invalid email format", "error": {"message": "Invalid email format", "code": "VALIDATION_ERROR"}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if len(password) < 8:
             return Response(
-                {"detail": "Password must be at least 8 characters"},
+                {"detail": "Password must be at least 8 characters", "error": {"message": "Password must be at least 8 characters", "code": "VALIDATION_ERROR"}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -76,7 +76,7 @@ class InitialAdministratorView(APIView):
         supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
         if not service_key or not supabase_url:
             return Response(
-                {"detail": "Supabase service credentials not configured"},
+                {"detail": "Supabase service credentials not configured", "error": {"message": "Supabase service credentials not configured", "code": "CONFIG_ERROR"}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -93,12 +93,12 @@ class InitialAdministratorView(APIView):
             if not _created:
                 if not setup_state.is_setup_required:
                     return Response(
-                        {"detail": "Setup already completed"},
+                        {"detail": "Setup already completed", "error": {"message": "Setup already completed", "code": "SETUP_COMPLETED"}},
                         status=status.HTTP_409_CONFLICT,
                     )
                 if setup_state.setup_in_progress:
                     return Response(
-                        {"detail": "Setup already in progress"},
+                        {"detail": "Setup already in progress", "error": {"message": "Setup already in progress", "code": "SETUP_IN_PROGRESS"}},
                         status=status.HTTP_409_CONFLICT,
                     )
                 setup_state.setup_in_progress = True
@@ -112,7 +112,7 @@ class InitialAdministratorView(APIView):
         if supabase_user_id is None:
             self._release_setup_slot()
             return Response(
-                {"detail": "Supabase provisioning failed"},
+                {"detail": "Supabase provisioning failed", "error": {"message": "Supabase provisioning failed", "code": "PROVISIONING_FAILED"}},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -121,7 +121,7 @@ class InitialAdministratorView(APIView):
         except (ValueError, TypeError):
             self._release_setup_slot()
             return Response(
-                {"detail": "Invalid Supabase user ID"},
+                {"detail": "Invalid Supabase user ID", "error": {"message": "Invalid Supabase user ID", "code": "PROVISIONING_FAILED"}},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -130,7 +130,7 @@ class InitialAdministratorView(APIView):
                 setup_state = SetupState.objects.select_for_update().get(pk=1)
                 if not setup_state.is_setup_required:
                     return Response(
-                        {"detail": "Setup already completed"},
+                        {"detail": "Setup already completed", "error": {"message": "Setup already completed", "code": "SETUP_COMPLETED"}},
                         status=status.HTTP_409_CONFLICT,
                     )
                 existing_staff = PlatformStaff.objects.filter(
@@ -181,7 +181,8 @@ class InitialAdministratorView(APIView):
             return Response(
                 {
                     "detail": "Setup commit failed. A Supabase account may exist; "
-                    "retrying will link to it."
+                    "retrying will link to it.",
+                    "error": {"message": "Setup commit failed. A Supabase account may exist; retrying will link to it.", "code": "COMMIT_FAILED"},
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -205,7 +206,7 @@ class InitialAdministratorView(APIView):
         bootstrap_token = os.getenv("ADMIN_SETUP_BOOTSTRAP_TOKEN", "").strip()
         if not bootstrap_token:
             return Response(
-                {"detail": "Server is not configured for initial setup"},
+                {"detail": "Server is not configured for initial setup", "error": {"message": "Server is not configured for initial setup", "code": "CONFIG_ERROR"}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -216,12 +217,12 @@ class InitialAdministratorView(APIView):
         )
         if not provided:
             return Response(
-                {"detail": "Bootstrap authorization required"},
+                {"detail": "Bootstrap authorization required", "error": {"message": "Bootstrap authorization required", "code": "UNAUTHORIZED"}},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         if not secrets.compare_digest(str(provided), bootstrap_token):
             return Response(
-                {"detail": "Invalid bootstrap authorization"},
+                {"detail": "Invalid bootstrap authorization", "error": {"message": "Invalid bootstrap authorization", "code": "UNAUTHORIZED"}},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         return None
