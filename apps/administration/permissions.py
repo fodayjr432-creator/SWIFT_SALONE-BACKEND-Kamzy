@@ -8,8 +8,14 @@ def get_platform_staff(request):
     profile = getattr(user, "profile", None) if user else None
     if not profile:
         return None
+    if getattr(profile, "account_status", None) != "active":
+        return None
     try:
-        return PlatformStaff.objects.get(auth_user_id=profile.auth_user_id, is_active=True)
+        return PlatformStaff.objects.get(
+            auth_user_id=profile.auth_user_id,
+            account_status="active",
+            is_active=True,
+        )
     except PlatformStaff.DoesNotExist:
         return None
 

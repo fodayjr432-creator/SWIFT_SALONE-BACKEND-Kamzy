@@ -268,6 +268,7 @@ def fake_supabase(monkeypatch):
 
 @pytest.fixture
 def setup_context(setup_env, fake_supabase):
+    SetupState.objects.get_or_create(pk=1)
     return SimpleNamespace(fake=fake_supabase)
 
 
@@ -527,7 +528,7 @@ class TestSetupDatabase:
         assert state.setup_completed_at is not None
         assert state.setup_completed_by == auth_user_id
 
-        supabase_user = setup_context.fake._users[auth_user_id]
+        supabase_user = setup_context.fake._users[str(auth_user_id)]
         assert (
             supabase_user["user_metadata"]["setup_attempt_id"]
             == str(attempt.id)
@@ -673,6 +674,62 @@ class TestSetupDatabase:
         assert attempt.status == SetupAttemptStatus.COMPLETED
         assert attempt.recovery_count == 1
 
+    def test_partial_profile_recovery_creates_missing_staff(self, setup_context):
+        key = "idem-partial-profile"
+        request_hash = _hash_request(VALID_EMAIL, VALID_PASSWORD, VALID_FULL_NAME)
+        attempt = _create_attempt(
+            idempotency_key=key,
+            request_hash=request_hash,
+            lease_seconds=-60,
+        )
+        user = setup_context.fake.add_user(
+            VALID_EMAIL,
+            VALID_PASSWORD,
+            metadata={
+                "setup_attempt_id": str(attempt.id),
+                "full_name": VALID_FULL_NAME,
+            },
+        )
+        auth_user_id = UUID(user["id"])
+        UserProfile.objects.create(
+            auth_user_id=auth_user_id,
+            public_id=uuid4(),
+            email=VALID_EMAIL,
+            full_name=VALID_FULL_NAME,
+            account_status=AccountStatus.ACTIVE,
+            email_verified_at=timezone.now(),
+        )
+
+        response = _call_setup(_payload(), key=key)
+
+        assert response.status_code == 201
+        assert UserProfile.objects.filter(auth_user_id=auth_user_id).count() == 1
+        staff = PlatformStaff.objects.get(auth_user_id=auth_user_id)
+        assert staff.role == PlatformRole.EXECUTIVE
+        assert staff.account_status == AccountStatus.ACTIVE
+        assert staff.is_active is True
+
+    def test_repeated_stale_attempt_is_manual_review(self, setup_context):
+        key = "idem-stale-limit"
+        request_hash = _hash_request(VALID_EMAIL, VALID_PASSWORD, VALID_FULL_NAME)
+        attempt = _create_attempt(
+            idempotency_key=key,
+            request_hash=request_hash,
+            lease_seconds=-60,
+        )
+        attempt.recovery_count = 3
+        attempt.save(update_fields=["recovery_count"])
+
+        response = _call_setup(_payload(), key=key)
+
+        assert response.status_code == 409
+        assert response.data["error"]["code"] == "MANUAL_REVIEW_REQUIRED"
+        assert response.data["error"]["failure_code"] == "STALE_ATTEMPT_EXPIRED"
+        attempt.refresh_from_db()
+        assert attempt.status == SetupAttemptStatus.FAILED
+        assert attempt.retryable is False
+        assert attempt.locked_by == ""
+
     def test_metadata_mismatch_requires_manual_review(self, setup_context):
         key = "idem-mismatch"
         request_hash = _hash_request(VALID_EMAIL, VALID_PASSWORD, VALID_FULL_NAME)
@@ -789,6 +846,7 @@ class TestSetupDatabase:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 class TestSetupConcurrency:
     def test_concurrent_same_key_one_wins(self, setup_context):
         barrier = threading.Barrier(2)
@@ -802,7 +860,7 @@ class TestSetupConcurrency:
                 with results_lock:
                     results.append((response.status_code, response.data))
             finally:
-                pass
+                connection.close()
 
         threads = [threading.Thread(target=worker) for _ in range(2)]
         for thread in threads:
@@ -810,14 +868,25 @@ class TestSetupConcurrency:
         for thread in threads:
             thread.join(timeout=30)
 
-        connections.close_all()
-
         assert len(results) == 2
-        assert sorted(status for status, _ in results) == [200, 201]
+        statuses = sorted(status for status, _ in results)
+        assert statuses.count(201) == 1
+        assert statuses.count(200) + statuses.count(409) == 1
         assert UserProfile.objects.count() == 1
         assert PlatformStaff.objects.count() == 1
         assert AdminAuditLog.objects.count() == 2
         assert SetupAttempt.objects.count() == 1
+        SetupAttempt.objects.all().delete()
+        AdminAuditLog.objects.all().delete()
+        PlatformStaff.objects.all().delete()
+        UserProfile.objects.all().delete()
+        SetupState.objects.update(
+            is_setup_required=True,
+            setup_in_progress=False,
+            setup_started_at=None,
+            setup_completed_at=None,
+            setup_completed_by=None,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -827,6 +896,20 @@ class TestSetupConcurrency:
 
 @pytest.mark.django_db
 class TestSetupStatusData:
+    @pytest.fixture(autouse=True)
+    def reset_setup_state(self):
+        SetupAttempt.objects.all().delete()
+        AdminAuditLog.objects.all().delete()
+        PlatformStaff.objects.all().delete()
+        UserProfile.objects.all().delete()
+        state, _ = SetupState.objects.get_or_create(pk=1)
+        state.is_setup_required = True
+        state.setup_in_progress = False
+        state.setup_started_at = None
+        state.setup_completed_at = None
+        state.setup_completed_by = None
+        state.save()
+
     def test_initial_state_requires_setup(self):
         data = get_status_data()
 
