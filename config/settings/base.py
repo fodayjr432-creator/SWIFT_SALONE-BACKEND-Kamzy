@@ -9,9 +9,12 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+# override=True so .env is the authoritative source for local development.
+# Process environment variables (e.g. from a secret manager in production)
+# only take effect when .env is absent, which is the expected production case.
+load_dotenv(BASE_DIR / ".env", override=True)
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", os.getenv("SECRET_KEY", ""))
 DEBUG = os.getenv("DJANGO_DEBUG", os.getenv("DEBUG", "False")).lower() == "true"
@@ -39,8 +42,28 @@ def _database_config_from_url(database_url: str) -> dict[str, object]:
 database_url = os.getenv("DATABASE_URL", "").strip()
 if not database_url:
     raise ImproperlyConfigured("DATABASE_URL must be configured in the local environment.")
-if not SECRET_KEY or SECRET_KEY.startswith("replace_with_"):
-    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique, randomly generated local secret.")
+if not SECRET_KEY:
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique, randomly generated secret.")
+# Reject known placeholder values in production.
+_PLACEHOLDER_SECRETS = {
+    "replace_with_a_unique_random_secret",
+    "change_me_to_a_unique_random_secret",
+}
+_running_tests_or_dev = (
+    "development" in os.getenv("DJANGO_SETTINGS_MODULE", "")
+    or "PYTEST_CURRENT_TEST" in os.environ
+    or "pytest" in os.getenv("DJANGO_SETTINGS_MODULE", "")
+)
+if SECRET_KEY in _PLACEHOLDER_SECRETS and not _running_tests_or_dev and not DEBUG:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is set to a known placeholder. "
+        "Generate a real secret with: python -c \"import secrets; print(secrets.token_urlsafe(50))\""
+    )
+# In production (DEBUG=False), also reject weak secrets.
+if not DEBUG and not _running_tests_or_dev and len(SECRET_KEY) < 32:
+    raise ImproperlyConfigured(
+        "Set DJANGO_SECRET_KEY to a unique, randomly generated secret of at least 32 characters."
+    )
 
 INSTALLED_APPS = [
     "django.contrib.admin",

@@ -148,7 +148,7 @@ class SupabaseTokenVerificationTests(SimpleTestCase):
         self.assertTrue(kwargs["cache_keys"])
         self.assertTrue(kwargs["cache_jwk_set"])
 
-    def test_verification_uses_rs256_and_required_claims(self):
+    def test_verification_uses_signing_key_algorithm_and_required_claims(self):
         auth_user_id = uuid4()
         profile = SimpleNamespace(
             auth_user_id=auth_user_id,
@@ -158,26 +158,35 @@ class SupabaseTokenVerificationTests(SimpleTestCase):
         token = _make_token({"sub": str(auth_user_id)})
         request = SimpleNamespace(headers={"Authorization": f"Bearer {token}"})
 
-        with patch.object(authentication, "_get_jwks_client"), patch.object(
-            authentication.jwt,
-            "decode",
-            return_value={
-                "sub": str(auth_user_id),
-                "exp": 9999999999,
-                "aud": "authenticated",
-                "iss": "https://x.supabase.co/auth/v1",
-            },
-        ) as decode, patch.object(
-            UserProfile.objects, "get", return_value=profile
-        ):
-            self.authentication.authenticate(request)
+        from cryptography.hazmat.primitives.asymmetric import ec as _ec
+        from cryptography.hazmat.backends import default_backend as _db
 
-        _, kwargs = decode.call_args
-        self.assertEqual(kwargs["algorithms"], ["RS256"])
-        self.assertEqual(
-            kwargs["options"]["require"],
-            ["exp", "aud", "iss"],
-        )
+        mock_client = patch.object(authentication, "_get_jwks_client").start()
+        mock_signing_key = mock_client.return_value.get_signing_key_from_jwt.return_value
+        mock_signing_key.key = _ec.generate_private_key(_ec.SECP256R1(), _db()).public_key()
+        try:
+            with patch.object(
+                authentication.jwt,
+                "decode",
+                return_value={
+                    "sub": str(auth_user_id),
+                    "exp": 9999999999,
+                    "aud": "authenticated",
+                    "iss": "https://x.supabase.co/auth/v1",
+                },
+            ) as decode, patch.object(
+                UserProfile.objects, "get", return_value=profile
+            ):
+                self.authentication.authenticate(request)
+
+            _, kwargs = decode.call_args
+            self.assertEqual(kwargs["algorithms"], ["ES256"])
+            self.assertEqual(
+                kwargs["options"]["require"],
+                ["exp", "aud", "iss"],
+            )
+        finally:
+            patch.stopall()
 
 
 def test_supabase_user_pk_is_used_by_drf_user_throttle():

@@ -46,6 +46,55 @@ class AdminAuditLog(models.Model):
         db_table = "admin_audit_log"
 
 
+class SetupAttemptStatus(models.TextChoices):
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    FAILED = "failed", "Failed"
+
+
+class SetupAttempt(models.Model):
+    """Durable one-time setup attempt used for idempotent retries and recovery.
+
+    The primary key is the attempt identifier embedded in Supabase user
+    metadata. ``idempotency_key`` and ``request_hash`` are unique so a repeated
+    credential set cannot create a second administrator. ``auth_user_id`` is
+    also unique to prevent two attempts from adopting the same Auth identity.
+    """
+
+    idempotency_key = models.CharField(max_length=160, unique=True)
+    scope = models.CharField(max_length=100, default="admin.setup.initial")
+    request_hash = models.CharField(max_length=128, unique=True)
+    status = models.CharField(
+        max_length=20,
+        choices=SetupAttemptStatus.choices,
+        default=SetupAttemptStatus.IN_PROGRESS,
+    )
+    email = models.EmailField()
+    full_name = models.CharField(max_length=160)
+    auth_user_id = models.UUIDField(null=True, blank=True, unique=True)
+    profile_id = models.BigIntegerField(null=True, blank=True)
+    staff_id = models.BigIntegerField(null=True, blank=True)
+    supabase_email_confirmed_at = models.DateTimeField(null=True, blank=True)
+    failure_code = models.CharField(max_length=100, blank=True, default="")
+    failure_reason = models.TextField(blank=True, default="")
+    retryable = models.BooleanField(default=False)
+    started_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    locked_by = models.CharField(max_length=100, blank=True, default="")
+    recovery_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "setup_attempt"
+        indexes = [
+            models.Index(
+                fields=["status", "lease_expires_at"],
+                name="setup_attempt_status_lease_idx",
+            )
+        ]
+
+
 class SetupState(models.Model):
     """Singleton model tracking durable one-time setup state.
 
