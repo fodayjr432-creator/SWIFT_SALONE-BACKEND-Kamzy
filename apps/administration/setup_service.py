@@ -32,6 +32,7 @@ logger = logging.getLogger("apps.administration.setup")
 
 SETUP_SCOPE = "admin.setup.initial"
 SETUP_LEASE_SECONDS = 120
+MAX_SETUP_RECOVERY_ATTEMPTS = 3
 SUPABASE_TIMEOUT = 10
 SETUP_METADATA_KEY = "setup_attempt_id"
 
@@ -564,6 +565,7 @@ def _finalize_setup(
     now = timezone.now()
     try:
         with transaction.atomic():
+            state = SetupState.objects.select_for_update().get(pk=1)
             attempt = SetupAttempt.objects.select_for_update().get(pk=attempt.pk)
             if attempt.status == SetupAttemptStatus.COMPLETED:
                 if _attempt_is_replayable(attempt):
@@ -583,7 +585,6 @@ def _finalize_setup(
                     status_code=409,
                     attempt_id=attempt.id,
                 )
-            state = SetupState.objects.select_for_update().get(pk=1)
             if not attempt.auth_user_id:
                 raise SetupError(
                     "SETUP_COMMIT_FAILED",
@@ -617,17 +618,6 @@ def _finalize_setup(
                     status_code=409,
                     attempt_id=attempt.id,
                 )
-            if UserProfile.objects.filter(auth_user_id=auth_user_id).exists() or PlatformStaff.objects.filter(
-                auth_user_id=auth_user_id
-            ).exists():
-                raise SetupError(
-                    "AMBIGUOUS_STATE",
-                    "Identity already has profile or staff data",
-                    retryable=False,
-                    status_code=409,
-                    attempt_id=attempt.id,
-                    failure_code="AMBIGUOUS_STATE",
-                )
             if UserProfile.objects.filter(email__iexact=attempt.email).exclude(
                 auth_user_id=auth_user_id
             ).exists():
@@ -640,47 +630,113 @@ def _finalize_setup(
                     failure_code="PROFILE_EMAIL_CONFLICT",
                 )
 
-            profile = UserProfile.objects.create(
-                auth_user_id=auth_user_id,
-                public_id=uuid4(),
-                email=attempt.email,
-                full_name=attempt.full_name,
-                account_status=AccountStatus.ACTIVE,
-                email_verified_at=attempt.supabase_email_confirmed_at,
-            )
-            staff = PlatformStaff.objects.create(
-                auth_user_id=auth_user_id,
-                role=PlatformRole.EXECUTIVE,
-                region="",
-                account_status=AccountStatus.ACTIVE,
-                is_active=True,
-                approved_by=None,
-            )
-            AdminAuditLog.objects.create(
-                actor_id=auth_user_id,
-                action="admin.initial_setup.profile",
-                target_type="UserProfile",
-                target_id=str(profile.id),
-                previous_state="",
-                new_state=(
-                    f"account_status={profile.account_status};"
-                    f"email_verified_at={'set' if profile.email_verified_at else 'unset'}"
-                ),
-                reason="Initial Super Administrator profile provisioning",
-            )
-            AdminAuditLog.objects.create(
-                actor_id=auth_user_id,
-                action="admin.initial_setup.staff",
-                target_type="PlatformStaff",
-                target_id=str(staff.id),
-                previous_state="",
-                new_state=(
-                    f"role={staff.role};"
-                    f"status={staff.account_status};"
-                    f"is_active={staff.is_active}"
-                ),
-                reason="Initial Super Administrator staff provisioning",
-            )
+            profile = UserProfile.objects.select_for_update().filter(
+                auth_user_id=auth_user_id
+            ).first()
+            if profile is not None:
+                if (
+                    str(profile.email or "").lower() != attempt.email.lower()
+                    or profile.full_name.strip() != attempt.full_name
+                ):
+                    raise SetupError(
+                        "AMBIGUOUS_STATE",
+                        "Existing profile identity data conflicts with the setup attempt",
+                        retryable=False,
+                        status_code=409,
+                        attempt_id=attempt.id,
+                        failure_code="AMBIGUOUS_STATE",
+                    )
+                if profile.account_status not in (
+                    AccountStatus.PENDING,
+                    AccountStatus.ACTIVE,
+                ):
+                    raise SetupError(
+                        "AMBIGUOUS_STATE",
+                        "Existing profile is not available for setup recovery",
+                        retryable=False,
+                        status_code=409,
+                        attempt_id=attempt.id,
+                        failure_code="AMBIGUOUS_STATE",
+                    )
+                profile.account_status = AccountStatus.ACTIVE
+                profile.email_verified_at = attempt.supabase_email_confirmed_at
+                profile.save(
+                    update_fields=[
+                        "account_status",
+                        "email_verified_at",
+                        "updated_at",
+                    ]
+                )
+            else:
+                profile = UserProfile.objects.create(
+                    auth_user_id=auth_user_id,
+                    public_id=uuid4(),
+                    email=attempt.email,
+                    full_name=attempt.full_name,
+                    account_status=AccountStatus.ACTIVE,
+                    email_verified_at=attempt.supabase_email_confirmed_at,
+                )
+                AdminAuditLog.objects.create(
+                    actor_id=auth_user_id,
+                    action="admin.initial_setup.profile",
+                    target_type="UserProfile",
+                    target_id=str(profile.id),
+                    previous_state="",
+                    new_state=(
+                        f"account_status={profile.account_status};"
+                        f"email_verified_at={'set' if profile.email_verified_at else 'unset'}"
+                    ),
+                    reason="Initial Super Administrator profile provisioning",
+                )
+
+            staff = PlatformStaff.objects.select_for_update().filter(
+                auth_user_id=auth_user_id
+            ).first()
+            if staff is not None:
+                if staff.role not in (PlatformRole.STAFF, PlatformRole.EXECUTIVE):
+                    raise SetupError(
+                        "AMBIGUOUS_STATE",
+                        "Existing platform staff role conflicts with setup recovery",
+                        retryable=False,
+                        status_code=409,
+                        attempt_id=attempt.id,
+                        failure_code="AMBIGUOUS_STATE",
+                    )
+                staff.role = PlatformRole.EXECUTIVE
+                staff.account_status = AccountStatus.ACTIVE
+                staff.is_active = True
+                staff.approved_by = None
+                staff.save(
+                    update_fields=[
+                        "role",
+                        "account_status",
+                        "is_active",
+                        "approved_by",
+                        "updated_at",
+                    ]
+                )
+            else:
+                staff = PlatformStaff.objects.create(
+                    auth_user_id=auth_user_id,
+                    role=PlatformRole.EXECUTIVE,
+                    region="",
+                    account_status=AccountStatus.ACTIVE,
+                    is_active=True,
+                    approved_by=None,
+                )
+                AdminAuditLog.objects.create(
+                    actor_id=auth_user_id,
+                    action="admin.initial_setup.staff",
+                    target_type="PlatformStaff",
+                    target_id=str(staff.id),
+                    previous_state="",
+                    new_state=(
+                        f"role={staff.role};"
+                        f"status={staff.account_status};"
+                        f"is_active={staff.is_active}"
+                    ),
+                    reason="Initial Super Administrator staff provisioning",
+                )
             SetupAttempt.objects.filter(pk=attempt.pk).update(
                 status=SetupAttemptStatus.COMPLETED,
                 completed_at=now,
@@ -774,6 +830,7 @@ def _run_setup(
 ) -> SetupResult:
     now = timezone.now()
     lease_until = now + timedelta(seconds=SETUP_LEASE_SECONDS)
+    stale_attempt_id: int | None = None
 
     with transaction.atomic():
         try:
@@ -863,25 +920,28 @@ def _run_setup(
                         status_code=409,
                         attempt_id=attempt.id,
                     )
-                updated = SetupAttempt.objects.filter(
-                    pk=attempt.pk,
-                    status=SetupAttemptStatus.IN_PROGRESS,
-                ).filter(
-                    Q(lease_expires_at__isnull=True) | Q(lease_expires_at__lt=now)
-                ).update(
-                    locked_by=lock_token,
-                    lease_expires_at=lease_until,
-                    recovery_count=F("recovery_count") + 1,
-                    updated_at=now,
-                )
-                if not updated:
-                    raise SetupError(
-                        "SETUP_IN_PROGRESS",
-                        "Setup is already in progress",
-                        status_code=409,
-                        attempt_id=attempt.id,
+                if attempt.recovery_count >= MAX_SETUP_RECOVERY_ATTEMPTS:
+                    stale_attempt_id = attempt.id
+                else:
+                    updated = SetupAttempt.objects.filter(
+                        pk=attempt.pk,
+                        status=SetupAttemptStatus.IN_PROGRESS,
+                    ).filter(
+                        Q(lease_expires_at__isnull=True) | Q(lease_expires_at__lt=now)
+                    ).update(
+                        locked_by=lock_token,
+                        lease_expires_at=lease_until,
+                        recovery_count=F("recovery_count") + 1,
+                        updated_at=now,
                     )
-                attempt.refresh_from_db()
+                    if not updated:
+                        raise SetupError(
+                            "SETUP_IN_PROGRESS",
+                            "Setup is already in progress",
+                            status_code=409,
+                            attempt_id=attempt.id,
+                        )
+                    attempt.refresh_from_db()
             elif attempt.status == SetupAttemptStatus.FAILED:
                 if not attempt.retryable:
                     raise SetupError(
@@ -912,6 +972,30 @@ def _run_setup(
                         attempt_id=attempt.id,
                     )
                 attempt.refresh_from_db()
+
+    if stale_attempt_id is not None:
+        SetupAttempt.objects.filter(pk=stale_attempt_id).update(
+            status=SetupAttemptStatus.FAILED,
+            failure_code="STALE_ATTEMPT_EXPIRED",
+            failure_reason="Setup attempt exceeded the bounded stale-lock recovery limit",
+            retryable=False,
+            lease_expires_at=None,
+            locked_by="",
+            updated_at=timezone.now(),
+        )
+        SetupState.objects.filter(pk=1).update(
+            setup_in_progress=False,
+            version=F("version") + 1,
+            updated_at=timezone.now(),
+        )
+        raise SetupError(
+            "STALE_ATTEMPT_EXPIRED",
+            "Stale setup attempt requires manual review",
+            retryable=False,
+            status_code=409,
+            attempt_id=stale_attempt_id,
+            failure_code="STALE_ATTEMPT_EXPIRED",
+        )
 
     try:
         supabase_user = _resolve_supabase_user(
@@ -1000,6 +1084,8 @@ def get_status_data() -> dict[str, Any]:
         .order_by("-started_at")
         .first()
     )
+    if attempt is None:
+        attempt = completed_attempt
     stale = False
     if attempt is None:
         attempt = (
@@ -1012,6 +1098,8 @@ def get_status_data() -> dict[str, Any]:
             attempt.lease_expires_at is None
             or attempt.lease_expires_at <= timezone.now()
         )
+        if stale:
+            manual_review = True
 
     data: dict[str, Any] = {
         "setup_required": setup_required,
@@ -1046,15 +1134,15 @@ def initialize_setup(
     anon_key: str,
     supabase_url: str,
 ) -> SetupResult:
-    if (
-        not isinstance(email, str)
-        or not isinstance(password, str)
-        or not isinstance(full_name, str)
-        or (password_confirmation is not None and not isinstance(password_confirmation, str))
-        or (idempotency_key is not None and not isinstance(idempotency_key, str))
-    ):
-        raise SetupError("VALIDATION_ERROR", "Invalid request payload", status_code=400)
     try:
+        if (
+            not isinstance(email, str)
+            or not isinstance(password, str)
+            or not isinstance(full_name, str)
+            or (password_confirmation is not None and not isinstance(password_confirmation, str))
+            or (idempotency_key is not None and not isinstance(idempotency_key, str))
+        ):
+            raise SetupError("VALIDATION_ERROR", "Invalid request payload", status_code=400)
         normalized_email = (email or "").strip().lower()
         normalized_full_name = (full_name or "").strip()
         if not normalized_email or not password or not normalized_full_name:
@@ -1131,6 +1219,7 @@ def initialize_setup(
             "PROFILE_EMAIL_CONFLICT",
             "AMBIGUOUS_STATE",
             "EXISTING_STAFF_CONFLICT",
+            "STALE_ATTEMPT_EXPIRED",
         }
         if not exc.retryable and exc.code in manual_review_codes:
             return _error_result(

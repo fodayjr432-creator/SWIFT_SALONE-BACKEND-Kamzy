@@ -43,7 +43,7 @@ class Booking(models.Model):
 
     class Meta:
         managed = False
-        db_table = '"public"."bookings"'
+        db_table = "public.bookings"
 
 
 class BookingStop(models.Model):

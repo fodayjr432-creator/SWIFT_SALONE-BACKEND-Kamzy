@@ -1,5 +1,6 @@
 from django.utils import timezone
 from django.db.models import Count, Q, Sum
+from uuid import UUID
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -30,7 +31,7 @@ from rest_framework.views import APIView
 
 
 class AdminDashboardAPIView(APIView):
-    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount]
+    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsExecutive]
     throttle_classes = [StaffWriteUserRateThrottle]
 
     def get(self, request):
@@ -53,7 +54,7 @@ class DashboardOverviewView(APIView):
     Returns aggregated counts from the actual database. No fabricated data.
     Permission-aware: only platform staff can access.
     """
-    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsPlatformStaff]
+    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsExecutive]
     throttle_classes = [StaffWriteUserRateThrottle]
 
     def get(self, request):
@@ -123,7 +124,7 @@ class AuditActivityView(APIView):
     Returns AdminAuditLog entries. Only platform staff can access.
     Supports filtering by action, target_type and actor_id.
     """
-    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsPlatformStaff]
+    permission_classes = [IsSupabaseAuthenticated, IsActiveAccount, IsExecutive]
     throttle_classes = [StaffWriteUserRateThrottle]
     pagination_class = AuditActivityPagination
 
@@ -140,7 +141,14 @@ class AuditActivityView(APIView):
 
         actor_filter = request.query_params.get("actor_id")
         if actor_filter:
-            queryset = queryset.filter(actor_id=actor_filter)
+            try:
+                actor_uuid = UUID(str(actor_filter).strip())
+            except (TypeError, ValueError, AttributeError):
+                return Response(
+                    {"detail": "Invalid actor_id", "error": {"code": "VALIDATION_ERROR"}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            queryset = queryset.filter(actor_id=actor_uuid)
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request, view=self)
