@@ -27,6 +27,7 @@ from apps.administration.models import (
     AccountStatus,
     SetupState,
 )
+from apps.administration.setup_service import SetupResult
 from apps.administration.serializers.staff import (
     PlatformStaffSerializer,
     PlatformStaffCreateSerializer,
@@ -52,17 +53,24 @@ def _make_auth_request(method="get", path="/api/v1/admin/setup/status/", data=No
 
 
 class BootstrapAuthorizationTests(SimpleTestCase):
-    """Bootstrap token must be mandatory and validated before provisioning."""
+    """Bootstrap token must be mandatory, header-only, and validated before provisioning."""
 
     def setUp(self):
         self.view = InitialAdministratorView()
         self.valid_payload = {
             "email": "owner@example.com",
             "password": "secure-password-1234",
+            "password_confirmation": "secure-password-1234",
             "full_name": "Platform Owner",
         }
 
-    def _post(self, token=None, env_token="owner-bootstrap-token-12345", use_header=True):
+    def _post(
+        self,
+        token=None,
+        env_token="owner-bootstrap-token-12345",
+        use_header=True,
+        key="idem-key-1",
+    ):
         factory = APIRequestFactory()
         data = dict(self.valid_payload)
         headers = {}
@@ -70,7 +78,14 @@ class BootstrapAuthorizationTests(SimpleTestCase):
             headers["HTTP_X_BOOTSTRAP_TOKEN"] = token
         elif token is not None:
             data["bootstrap_token"] = token
-        request = factory.post("/api/v1/admin/setup/initial-administrator/", data=data, format="json", **headers)
+        if key is not None:
+            headers["HTTP_IDEMPOTENCY_KEY"] = key
+        request = factory.post(
+            "/api/v1/admin/setup/initial-administrator/",
+            data=data,
+            format="json",
+            **headers,
+        )
         req = Request(request)
         req.parsers = [JSONParser()]
         req.negotiator = DefaultContentNegotiation()
@@ -79,6 +94,7 @@ class BootstrapAuthorizationTests(SimpleTestCase):
             {
                 "ADMIN_SETUP_BOOTSTRAP_TOKEN": env_token,
                 "SUPABASE_SERVICE_ROLE_KEY": "test-service-role-key",
+                "SUPABASE_ANON_KEY": "test-anon-key",
                 "SUPABASE_URL": "https://test.supabase.co",
             },
             clear=False,
@@ -86,50 +102,54 @@ class BootstrapAuthorizationTests(SimpleTestCase):
             return self.view.post(req)
 
     def test_bootstrap_env_not_configured_returns_503(self):
-        with patch(
-            "apps.administration.api.setup.PlatformStaff.objects"
-        ) as mock_objects:
-            mock_objects.filter.return_value.exists.return_value = False
-            response = self._post(token="anything", env_token="")
+        response = self._post(token="anything", env_token="")
         self.assertEqual(response.status_code, 503)
-        self.assertIn("configured", response.data["detail"])
+        self.assertEqual(response.data["error"]["code"], "CONFIG_ERROR")
 
     def test_bootstrap_missing_token_returns_401(self):
-        with patch(
-            "apps.administration.api.setup.PlatformStaff.objects"
-        ) as mock_objects:
-            mock_objects.filter.return_value.exists.return_value = False
-            response = self._post(token=None)
+        response = self._post(token=None)
         self.assertEqual(response.status_code, 401)
-        self.assertIn("Bootstrap authorization", response.data["detail"])
+        self.assertEqual(response.data["error"]["code"], "UNAUTHORIZED")
 
     def test_bootstrap_invalid_header_token_returns_401(self):
-        with patch(
-            "apps.administration.api.setup.PlatformStaff.objects"
-        ) as mock_objects:
-            mock_objects.filter.return_value.exists.return_value = False
-            response = self._post(token="wrong-token")
+        response = self._post(token="wrong-token")
         self.assertEqual(response.status_code, 401)
-        self.assertIn("Invalid bootstrap", response.data["detail"])
+        self.assertEqual(response.data["error"]["code"], "UNAUTHORIZED")
 
-    def test_bootstrap_body_field_is_read(self):
-        with patch(
-            "apps.administration.api.setup.PlatformStaff.objects"
-        ) as mock_objects:
-            mock_objects.filter.return_value.exists.return_value = False
-            response = self._post(token="wrong-body-token", use_header=False)
+    def test_bootstrap_body_token_is_ignored(self):
+        response = self._post(token="wrong-body-token", use_header=False)
         self.assertEqual(response.status_code, 401)
-        self.assertIn("Invalid bootstrap", response.data["detail"])
+        self.assertEqual(response.data["error"]["code"], "UNAUTHORIZED")
 
-    def test_setup_already_completed_blocks_bootstrap(self):
-        """Even a valid bootstrap token cannot re-run setup after completion."""
+    def test_valid_token_forwards_idempotency_key_to_service(self):
         with patch(
-            "apps.administration.api.setup.PlatformStaff.objects"
-        ) as mock_objects:
-            mock_objects.filter.return_value.exists.return_value = True
-            response = self._post(token="owner-bootstrap-token-12345")
-        self.assertEqual(response.status_code, 409)
-        self.assertIn("already completed", response.data["detail"])
+            "apps.administration.api.setup.initialize_setup",
+            return_value=SetupResult(201, {"id": "staff-1"}),
+        ) as initialize:
+            response = self._post(
+                token="owner-bootstrap-token-12345", key="idem-key-1"
+            )
+        self.assertEqual(response.status_code, 201)
+        initialize.assert_called_once()
+        kwargs = initialize.call_args.kwargs
+        self.assertEqual(kwargs["idempotency_key"], "idem-key-1")
+        self.assertEqual(kwargs["email"], self.valid_payload["email"])
+        self.assertEqual(kwargs["password"], self.valid_payload["password"])
+        self.assertEqual(
+            kwargs["password_confirmation"],
+            self.valid_payload["password_confirmation"],
+        )
+        self.assertEqual(kwargs["full_name"], self.valid_payload["full_name"])
+
+    def test_missing_idempotency_key_passes_none(self):
+        with patch(
+            "apps.administration.api.setup.initialize_setup",
+            return_value=SetupResult(201, {}),
+        ) as initialize:
+            self._post(
+                token="owner-bootstrap-token-12345", key=None
+            )
+        self.assertIsNone(initialize.call_args.kwargs["idempotency_key"])
 
 
 # ---------------------------------------------------------------------------
